@@ -801,7 +801,7 @@ class FolderManager:
                         ext_filter: Optional[List[str]] = None) -> Tuple[Dict[str, List[str]], int]:
         """返回 {hash: [路径...]} 与重复文件占用空间"""
         import hashlib
-        files = self.iter_files(ext_filter, sub_dir)
+        files = sorted(self.iter_files(ext_filter, sub_dir), key=str.lower)
         buckets: Dict[int, List[str]] = {}
         # 先按大小分组，大小相同才算哈希候选
         for fp in files:
@@ -830,6 +830,58 @@ class FolderManager:
                     dup_map[h] = paths
                     wasted += sz * (len(paths) - 1)
         return dup_map, wasted
+
+    # ==================== 删除重复文件 ====================
+    def delete_duplicate_files(self, sub_dir: Optional[str] = None,
+                               ext_filter: Optional[List[str]] = None,
+                               duplicate_map: Optional[Dict[str, List[str]]] = None,
+                               files_to_delete: Optional[List[str]] = None) -> OpResult:
+        """删除重复文件，每个 MD5 分组保留排序后的第一个文件"""
+        skipped_changed = 0
+        if files_to_delete is not None:
+            current_map, _ = self.find_duplicates(sub_dir, ext_filter)
+            eligible = {
+                os.path.normcase(os.path.abspath(path))
+                for paths in current_map.values()
+                for path in sorted(paths, key=str.lower)[1:]
+            }
+            candidates = []
+            seen = set()
+            for path in files_to_delete:
+                normalized = os.path.normcase(os.path.abspath(path))
+                if normalized in eligible and normalized not in seen:
+                    candidates.append(path)
+                    seen.add(normalized)
+                else:
+                    skipped_changed += 1
+        else:
+            dup_map = duplicate_map if duplicate_map is not None else self.find_duplicates(sub_dir, ext_filter)[0]
+            candidates = [
+                path
+                for paths in dup_map.values()
+                for path in sorted(paths, key=str.lower)[1:]
+            ]
+
+        res = OpResult()
+        deleted = 0
+        freed = 0
+        for fp in candidates:
+            try:
+                size = os.path.getsize(fp)
+                os.remove(fp)
+                deleted += 1
+                freed += size
+                res.add_detail(f"已删除重复文件：{fp}")
+            except Exception as e:
+                res.add_error(f"{fp}: {type(e).__name__}: {e}")
+        res.count = deleted
+        res.message = (
+            f"删除 {deleted} 个重复文件，"
+            f"释放约 {freed / 1024 / 1024:.1f} MB"
+            + (f"，{skipped_changed} 个文件已变化或不再重复，已跳过" if skipped_changed else "")
+        )
+        self.logger.log(res.message)
+        return res
 
     # ==================== 功能 13：文件名搜索 ====================
     def search_files(self, keyword: str = "", pattern: str = "",

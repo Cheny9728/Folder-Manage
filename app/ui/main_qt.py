@@ -12,6 +12,7 @@ import os
 import sys
 import json
 import inspect
+import time
 from typing import Optional
 
 from PyQt5.QtWidgets import (
@@ -19,9 +20,10 @@ from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QTextEdit, QGroupBox, QProgressBar,
     QFileDialog, QScrollArea, QGridLayout, QTabWidget, QSplitter,
-    QPlainTextEdit, QStyleFactory, QLineEdit, QDialog, QSizePolicy
+    QPlainTextEdit, QStyleFactory, QLineEdit, QDialog, QSizePolicy,
+    QTreeWidget, QTreeWidgetItem,
 )
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import Qt, pyqtSignal, QTimer
 from PyQt5.QtGui import QFont, QTextCursor
 
 from app.core.core import (
@@ -541,6 +543,141 @@ class FolderManagerQT(QMainWindow):
             else:
                 self.print_log(str(res))
         self.statusBar().showMessage(f"{'✅ 完成' if ok else '❌ 失败'}：{name}")
+        if ok and name == "查看目录结构（树+统计）" and isinstance(res, OpResult):
+            self.offer_directory_tree_export(res.message)
+        if ok and name == "删除重复文件" and isinstance(res, OpResult):
+            duplicate_map = getattr(res, "duplicate_map", None)
+            if not duplicate_map:
+                return
+            selected = self.select_duplicate_files(
+                duplicate_map, getattr(res, "duplicate_wasted", 0)
+            )
+            if not selected:
+                return
+            self._duplicate_delete_paths = selected
+            QTimer.singleShot(
+                0,
+                lambda: self.run_task(task_delete_duplicate_confirmed, "删除重复文件（执行）"),
+            )
+
+    def select_duplicate_files(self, duplicate_map, wasted: int):
+        """展示重复文件并允许一键删除全部副本或逐项选择删除"""
+        dlg = QDialog(self)
+        dlg.setWindowTitle("选择要删除的重复文件")
+        dlg.setWindowIcon(app_icon())
+        dlg.resize(900, 600)
+        layout = QVBoxLayout(dlg)
+
+        duplicate_count = sum(max(0, len(paths) - 1) for paths in duplicate_map.values())
+        tip = QLabel(
+            f"共发现 {len(duplicate_map)} 组重复文件，{duplicate_count} 个可删除副本，"
+            f"预计释放 {wasted / 1024 / 1024:.1f} MB。每组首个文件作为保留项。"
+            "\n副本默认全部勾选；可取消勾选后逐项删除。"
+        )
+        tip.setWordWrap(True)
+        layout.addWidget(tip)
+
+        tree = QTreeWidget()
+        tree.setHeaderLabels(["重复文件（完整路径）"])
+        layout.addWidget(tree, stretch=1)
+        for index, paths in enumerate(duplicate_map.values(), 1):
+            ordered = sorted(paths, key=str.lower)
+            if len(ordered) < 2:
+                continue
+            group = QTreeWidgetItem(
+                tree, [f"第 {index} 组 · 保留：{ordered[0]}"]
+            )
+            group.setExpanded(True)
+            for path in ordered[1:]:
+                item = QTreeWidgetItem(group, [path])
+                item.setData(0, Qt.UserRole, path)
+                item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+                item.setCheckState(0, Qt.Checked)
+        tree.header().setStretchLastSection(True)
+
+        buttons = QHBoxLayout()
+        select_all = QPushButton("全选")
+        deselect_all = QPushButton("取消全选")
+        buttons.addStretch(1)
+        delete_all = QPushButton("一键删除全部副本")
+        delete_selected = QPushButton("删除选中项")
+        cancel = QPushButton("取消")
+        delete_all.setDefault(True)
+        buttons.addWidget(select_all)
+        buttons.addWidget(deselect_all)
+        buttons.addWidget(delete_all)
+        buttons.addWidget(delete_selected)
+        buttons.addWidget(cancel)
+        layout.addLayout(buttons)
+
+        result = {"paths": []}
+
+        def set_all_checked(checked):
+            state = Qt.Checked if checked else Qt.Unchecked
+            for i in range(tree.topLevelItemCount()):
+                group = tree.topLevelItem(i)
+                for j in range(group.childCount()):
+                    group.child(j).setCheckState(0, state)
+
+        def finish_delete(paths, label):
+            if not paths:
+                msg_box(dlg, "没有选择文件", "请至少勾选一个要删除的副本。", "warn")
+                return
+            if not msg_box(
+                dlg, "确认删除",
+                f"将{label} {len(paths)} 个重复文件。删除不可撤销，是否继续？",
+                "confirm",
+            ):
+                return
+            result["paths"] = paths
+            dlg.accept()
+
+        def delete_all_selected():
+            paths = [
+                tree.topLevelItem(i).child(j).data(0, Qt.UserRole)
+                for i in range(tree.topLevelItemCount())
+                for j in range(tree.topLevelItem(i).childCount())
+            ]
+            finish_delete(paths, "一键删除")
+
+        def delete_checked():
+            paths = [
+                tree.topLevelItem(i).child(j).data(0, Qt.UserRole)
+                for i in range(tree.topLevelItemCount())
+                for j in range(tree.topLevelItem(i).childCount())
+                if tree.topLevelItem(i).child(j).checkState(0) == Qt.Checked
+            ]
+            finish_delete(paths, "删除选中的")
+
+        select_all.clicked.connect(lambda: set_all_checked(True))
+        deselect_all.clicked.connect(lambda: set_all_checked(False))
+        delete_all.clicked.connect(delete_all_selected)
+        delete_selected.clicked.connect(delete_checked)
+        cancel.clicked.connect(dlg.reject)
+        if dlg.exec_() != QDialog.Accepted:
+            return []
+        return result["paths"]
+
+    def offer_directory_tree_export(self, text: str):
+        """目录结构查看完成后，再询问并通过保存框选择导出位置"""
+        if not msg_box(self, "导出目录结构", "是否将刚才查看的目录结构导出为 TXT 文件？", "confirm"):
+            return
+        default_name = f"目录结构_{time.strftime('%Y%m%d_%H%M%S')}.txt"
+        default_path = os.path.join(self.target_dir or os.getcwd(), default_name)
+        path, _ = QFileDialog.getSaveFileName(
+            self, "导出目录结构", default_path, "Text (*.txt)"
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".txt"):
+            path += ".txt"
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.print_log(f"✅ 目录结构已导出：{path}")
+            msg_box(self, "导出成功", f"目录结构已保存到：\n{path}", "info")
+        except Exception as e:
+            msg_box(self, "导出失败", f"{type(e).__name__}: {e}", "error")
 
     def closeEvent(self, event):
         """关窗前先停监控、等工作线程收尾，避免后台还在搬文件"""
@@ -665,7 +802,6 @@ def task_classify(fm: FolderManager, ui=None, progress=None) -> OpResult:
 def task_tree(fm: FolderManager, ui=None) -> OpResult:
     r = ask_values(ui, "目录结构", [
         {"key": "depth", "label": "展示层级（1~10）", "default": "3"},
-        {"key": "export", "label": "导出 TXT 文件路径（留空不导出）", "default": ""},
     ])
     if not r:
         return OpResult(message="已取消")
@@ -674,13 +810,6 @@ def task_tree(fm: FolderManager, ui=None) -> OpResult:
     except ValueError:
         depth = 3
     lines, _stats = fm.directory_tree(max_depth=depth)
-    if r["export"]:
-        try:
-            with open(r["export"], "w", encoding="utf-8") as f:
-                f.write("\n".join(lines))
-            lines.append(f"\n✅ 已导出到：{r['export']}")
-        except Exception as e:
-            lines.append(f"\n❌ 导出失败：{e}")
     return OpResult(message="\n".join(lines), count=_stats.get("total_files", 0))
 
 
@@ -751,6 +880,24 @@ def task_dup(fm: FolderManager, ui=None, progress=None) -> OpResult:
             res.add_detail(f"     {p}")
     res.message = f"发现 {len(dup_map)} 组重复文件（重复内容 {wasted/1024/1024:.1f} MB）"
     return res
+
+
+@register_func("删除重复文件", "查看分析")
+def task_delete_duplicates(fm: FolderManager, ui=None) -> OpResult:
+    dup_map, wasted = fm.find_duplicates()
+    if not dup_map:
+        return OpResult(message="✅ 未发现重复文件，无需删除")
+    res = OpResult(count=len(dup_map), message=f"重复文件扫描完成：发现 {len(dup_map)} 组")
+    res.duplicate_map = dup_map
+    res.duplicate_wasted = wasted
+    return res
+
+
+def task_delete_duplicate_confirmed(fm: FolderManager, ui=None) -> OpResult:
+    paths = getattr(ui, "_duplicate_delete_paths", None)
+    if not paths:
+        return OpResult(success=False, message="重复文件列表已失效，请重新扫描")
+    return fm.delete_duplicate_files(files_to_delete=paths)
 
 
 @register_func("按关键词/通配符搜索文件", "查看分析")

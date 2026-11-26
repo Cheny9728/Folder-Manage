@@ -387,6 +387,8 @@ def main():
                             print(f"【组{i}】{os.path.basename(paths[0])} × {len(paths)}")
                             for p in paths:
                                 print("    " + p)
+                        if ask("是否删除重复副本（保留每组第一个，删除不可撤销）？(y/N)：", "n").lower() == "y":
+                            print_result(fm.delete_duplicate_files())
                 elif choice == "13":
                     kw = ask("关键词：")
                     pat = ask("通配符（如 *.pdf，留空=不用）：")
