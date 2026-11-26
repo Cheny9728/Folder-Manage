@@ -14,6 +14,7 @@ main.py —— 统一启动器
 import os
 import sys
 import json
+import subprocess
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 try:
@@ -87,6 +88,108 @@ def check_files() -> list:
     return [f for f in need if not os.path.exists(os.path.join(BASE_DIR, f))]
 
 
+def check_lib(lib_name: str, install_name: str = None) -> tuple:
+    """通用第三方库检测
+    :param lib_name: import导入的模块名
+    :param install_name: pip安装包名，如果不传就和lib_name相同
+    :return: (是否可用, 提示文本)
+    """
+    if install_name is None:
+        install_name = lib_name
+    try:
+        __import__(lib_name)
+        return True, f"{lib_name} 已安装"
+    except Exception as e:
+        return False, f"{lib_name} 不可用（{e}）\n     安装命令：pip install {install_name}"
+
+
+def check_pandas() -> tuple:
+    return check_lib("pandas")
+
+
+def check_openpyxl() -> tuple:
+    return check_lib("openpyxl")
+
+
+def check_xlrd() -> tuple:
+    # xlrd新版本只支持xls，pip包名就是xlrd
+    return check_lib("xlrd")
+
+
+def check_excel_deps() -> tuple[bool, list]:
+    """校验表格全套依赖 pandas / openpyxl / xlrd
+    返回：(是否全部就绪, 缺失提示消息列表)
+    """
+    missing = []
+    ok, msg = check_pandas()
+    if not ok:
+        missing.append(msg)
+    ok, msg = check_openpyxl()
+    if not ok:
+        missing.append(msg)
+    ok, msg = check_xlrd()
+    if not ok:
+        missing.append(msg)
+    return len(missing) == 0, missing
+
+
+def check_all_deps() -> tuple[bool, list]:
+    """检测全部启动依赖：PyQt5, watchdog, pandas, openpyxl, xlrd
+    返回 (全部就绪bool, 缺失包名列表)
+    """
+    checks = [
+        ("PyQt5", check_gui),
+        ("watchdog", check_watchdog),
+        ("pandas", check_pandas),
+        ("openpyxl", check_openpyxl),
+        ("xlrd", check_xlrd),
+    ]
+    missing_pkgs = []
+    for pkg_name, check_func in checks:
+        ok, _ = check_func()
+        if not ok:
+            missing_pkgs.append(pkg_name)
+    return len(missing_pkgs) == 0, missing_pkgs
+
+
+def auto_install_packages(pkg_list: list):
+    """自动pip安装依赖包（使用清华镜像源）
+    仅源码模式可用；exe打包直接返回False
+    Windows不做自动重启，提示用户手动重启程序
+    """
+    if getattr(sys, "frozen", False):
+        print("\n⚠ 当前为exe打包版本，不支持自动安装依赖，请手动执行pip安装！")
+        return False
+
+    if not pkg_list:
+        return True
+
+    print(f"\n========================================")
+    print(f"检测到缺失依赖包：{', '.join(pkg_list)}")
+    print(f"即将自动执行 pip install（清华源）进行安装，请稍候...")
+    print(f"========================================\n")
+
+    cmd = [
+        sys.executable, "-m", "pip", "install",
+        "-i", "https://pypi.tuna.tsinghua.edu.cn/simple",
+        "--trusted-host", "pypi.tuna.tsinghua.edu.cn"
+    ] + pkg_list
+
+    ret = subprocess.run(cmd)
+    if ret.returncode == 0:
+        print("\n✅ 依赖包安装完成！")
+        print("⚠ Windows下请**手动关闭当前窗口，重新运行 python main.py**加载新安装库！")
+        input("\n按回车退出程序...")
+        sys.exit(0)
+    else:
+        print("\n❌ 依赖安装失败，请检查网络或手动执行下面命令：")
+        manual_cmd = (f"{sys.executable} -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple "
+                      f"--trusted-host pypi.tuna.tsinghua.edu.cn {' '.join(pkg_list)}")
+        print(f"    {manual_cmd}")
+        input("\n按回车继续...")
+        return False
+
+
 # ==================== 各模式启动 ====================
 def launch_gui() -> int:
     missing = check_files()
@@ -142,8 +245,14 @@ def launch_watcher() -> int:
 def print_env():
     gui_ok, gui_info = check_gui()
     wd_ok, wd_info = check_watchdog()
+    pd_ok, pd_info = check_pandas()
+    oxl_ok, oxl_info = check_openpyxl()
+    xlrd_ok, xlrd_info = check_xlrd()
     print(f"  环境：{gui_info}")
     print(f"        {wd_info}")
+    print(f"        {pd_info}")
+    print(f"        {oxl_info}")
+    print(f"        {xlrd_info}")
     print(f"        Python {sys.version.split()[0]} ｜ 目录 {BASE_DIR}")
 
 
@@ -155,6 +264,7 @@ def ask(prompt: str, default: str = "") -> str:
 
 
 def run_once(mode: str) -> int:
+    # ✔修复：调用真正的启动函数，不再递归调用自己
     if mode == "gui":
         return launch_gui()
     if mode == "console":
@@ -190,9 +300,13 @@ def main() -> int:
     if getattr(sys, "frozen", False):
         return run_once("gui")
 
+    # 全局依赖检测 + 自动安装（清华源）
+    all_ok, missing = check_all_deps()
+    if not all_ok:
+        auto_install_packages(missing)
+
     cfg = load_cfg()
     default = cfg.get("default")          # 可能为 None / gui / console / watch
-    last = cfg.get("last")
 
     while True:
         if os.name == "nt":
@@ -241,8 +355,8 @@ def main() -> int:
                     cfg["default"] = mode
                     print("  ★ 已记住，下次直接回车即可进入该模式。")
             save_cfg(cfg)
-            if cfg.get("default") == mode:
-                input("\n  按回车返回启动器…")
+            # 修复bug：无论是否为默认模式都等待回车，避免菜单一闪而过
+            input("\n  按回车返回启动器…")
 
 
 if __name__ == "__main__":
