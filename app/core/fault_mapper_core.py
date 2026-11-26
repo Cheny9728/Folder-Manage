@@ -8,8 +8,6 @@
   4. 一次性 ExcelWriter 多表写入，避免重复读写磁盘
   5. 完整类型注解 + 细粒度日志 + 自定义异常
 
-作者：元宝
-版本：V1.0.0（高性能重构版）
 """
 
 from __future__ import annotations
