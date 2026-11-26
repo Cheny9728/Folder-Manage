@@ -1,0 +1,95 @@
+{
+  "rules": [
+    {
+      "name": "合同资料",
+      "extensions": [
+        ".pdf",
+        ".doc",
+        ".docx"
+      ],
+      "keywords": [
+        "合同",
+        "协议",
+        "报价",
+        "订单"
+      ],
+      "regex": null,
+      "min_size": null,
+      "max_size": null,
+      "target_subdir": "合同资料"
+    },
+    {
+      "name": "图纸CAD",
+      "extensions": [
+        ".dwg",
+        ".dxf",
+        ".step",
+        ".stp",
+        ".igs",
+        ".dwf",
+        ".prt"
+      ],
+      "keywords": [],
+      "regex": null,
+      "min_size": null,
+      "max_size": null,
+      "target_subdir": "图纸CAD"
+    },
+    {
+      "name": "图片影像",
+      "extensions": [
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".bmp",
+        ".gif"
+      ],
+      "keywords": [],
+      "regex": null,
+      "min_size": null,
+      "max_size": null,
+      "target_subdir": "图片影像"
+    },
+    {
+      "name": "表格数据",
+      "extensions": [
+        ".xls",
+        ".xlsx",
+        ".csv"
+      ],
+      "keywords": [
+        "台账",
+        "清单",
+        "明细"
+      ],
+      "regex": null,
+      "min_size": null,
+      "max_size": null,
+      "target_subdir": "表格数据"
+    },
+    {
+      "name": "大文件隔离区",
+      "extensions": [],
+      "keywords": [],
+      "regex": null,
+      "min_size": 104857600,
+      "max_size": null,
+      "target_subdir": "大文件_100MB以上"
+    },
+    {
+      "name": "压缩包与安装包",
+      "extensions": [
+        ".zip",
+        ".rar",
+        ".7z",
+        ".exe",
+        ".msi"
+      ],
+      "keywords": [],
+      "regex": null,
+      "min_size": null,
+      "max_size": null,
+      "target_subdir": "压缩包安装包"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# 文件夹管理工具 v2.4 依赖
+# 安装： pip install -r requirements.txt
+# 只装 GUI：  pip install "PyQt5>=5.15,<5.16"
+# 只装监控：  pip install "watchdog>=3.0,<7"
+
+# 图形界面（main.py 模式1 / main_qt.py / rule_editor_qt.py）必需
+# >=5.15：需要 QtWidgets/QPlainTextEdit/QRegularExpressionValidator 等 5.15 系列 API
+# <5.16 ：5.15 是 PyQt5 最后一个稳定系列，禁止 pip 跳到尚未发布的 5.16
+PyQt5>=5.15,<5.16
+
+# 实时监控（main.py 模式3 / watcher.py）必需；只用 GUI+控制台整理可不装
+# >=3.0 ：用到 Observer / FileSystemEventHandler / moved 事件
+# <7   ：watchdog 6.x 已验证可用；7.x 为大版本，限制上限避免未测试接口变动
+watchdog>=3.0,<7
+
+# 故障系统映射（fault_mapper_core.py）可选功能；不装不影响其他功能
+# 读取 .xlsx/.xls 与导出结果表
+pandas>=1.5
+openpyxl>=3.0
+
+# 读取老 .xls 格式时额外需要
+# xlrd>=2.0
+
+# 控制台版 main_console.py 与 core.py 本身零第三方依赖，仅用 Python 标准库
+# Python 版本要求：3.8 及以上（用到 dataclasses、typing.List 等写法）

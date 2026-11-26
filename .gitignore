@@ -1,0 +1,23 @@
+# 构建产物
+build/
+dist/
+*.spec.bak
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 运行时生成的数据
+分类规则.json
+自定义扩展名.json
+launcher.json
+.fm_logs/
+*.log
+
+# 测试/临时文件
+.screenshots/
+.tmp/
+*.zip

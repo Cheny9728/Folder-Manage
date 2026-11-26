@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文件夹管理工具 v2.4 使用说明</title>
+<style>
+:root{--fg:#24292f;--mut:#57606a;--bd:#d0d7de;--bg:#fff;--code:#f6f8fa;--acc:#0969da}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#fff;color:var(--fg);
+ font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:48px 32px 80px}
+h1{font-size:28px;border-bottom:2px solid var(--bd);padding-bottom:.4em}
+h2{font-size:21px;margin-top:2.2em;padding-bottom:.35em;border-bottom:1px solid var(--bd)}
+h3{font-size:17px;margin-top:1.8em}
+table{border-collapse:collapse;width:100%;margin:1em 0;font-size:14px}
+th,td{border:1px solid var(--bd);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+tr:nth-child(even) td{background:#fafbfc}
+code{background:var(--code);border:1px solid var(--bd);border-radius:4px;
+ padding:.15em .4em;font:13px/1.5 Consolas,"Cascadia Mono",monospace}
+pre{background:var(--code);border:1px solid var(--bd);border-radius:6px;
+ padding:14px 16px;overflow:auto;font:13px/1.6 Consolas,monospace}
+pre code{background:none;border:none;padding:0}
+blockquote{margin:1em 0;padding:.6em 1em;border-left:4px solid var(--acc);
+ background:#f0f6ff;color:var(--mut)}
+hr{border:none;border-top:1px solid var(--bd);margin:2em 0}
+ul,ol{padding-left:1.6em}
+li{margin:.3em 0}
+strong{font-weight:600}
+em{color:var(--mut)}
+.tip{position:fixed;right:24px;bottom:24px;background:var(--acc);color:#fff;
+ border:none;border-radius:20px;padding:9px 18px;font-size:13px;cursor:pointer;
+ box-shadow:0 3px 10px rgba(9,105,218,.35)}
+@media print{.tip{display:none}body{font-size:12px}.wrap{padding:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>文件夹管理工具 v2.4 使用说明</h1>
+<blockquote>本手册内置于程序中，GUI 点【📖 使用说明】、控制台选【21】随时打开，</blockquote>
+<blockquote>也可以点「导出 HTML」发给同事，对方不用装 Python 也能看。</blockquote>
+<hr>
+<h2>0. 三十秒上手</h2>
+<ol><li>双击 <code>启动.bat</code>（或运行 <code>python main.py</code>），选 <strong>1 图形界面</strong> 或 <strong>2 控制台</strong></li></ol>
+<ol><li><strong>第一步必须先选工作目录</strong>，不选目录所有功能都是禁用的</li></ol>
+<ol><li>点【✎ 规则可视化编辑】把分类规则改成你现场的目录名，<strong>保存</strong></li></ol>
+<ol><li>点【按规则分类文件】，<strong>先勾试运行看预览</strong>，路径对了再正式执行</li></ol>
+<ol><li>想让以后新下载的文件自动归位，点【▶ 启动监控】</li></ol>
+<hr>
+<h2>1. 启动方式</h2>
+<table>
+<tr><th>命令</th><th>进入</th><th>需要依赖</th></tr>
+<tr><td><code>python main.py</code></td><td>启动器，先选模式</td><td>PyQt5 + watchdog</td></tr>
+<tr><td><code>python main.py --gui</code> / <code>-g</code></td><td>直接进图形界面</td><td>PyQt5</td></tr>
+<tr><td><code>python main.py --console</code> / <code>-c</code></td><td>直接进控制台</td><td>无</td></tr>
+<tr><td><code>python main.py --watch</code> / <code>-w</code></td><td>只跑后台监控</td><td>watchdog</td></tr>
+<tr><td><code>python main_qt.py</code></td><td>老入口，直接进 GUI</td><td>PyQt5</td></tr>
+<tr><td><code>python main_console.py</code></td><td>老入口，直接进控制台</td><td>无</td></tr>
+<tr><td>双击 <code>启动.bat</code></td><td>等同 <code>python main.py</code></td><td>同上</td></tr>
+</table>
+<p>启动器记住上次选择后，直接回车就进上次的模式。</p>
+<hr>
+<h2>2. 图形界面（GUI）</h2>
+<h3>2.1 顶部「工作目录」栏</h3>
+<table>
+<tr><th>按钮</th><th>作用</th></tr>
+<tr><td>📂 选择目录</td><td>选本地文件夹或局域网共享路径（<code>\\\\192.168.x.x\\共享名\\...</code>），选完功能按钮才解锁</td></tr>
+<tr><td>✎ 规则可视化编辑</td><td>打开规则表格窗口，见第 4 节</td></tr>
+<tr><td>⚙ 规则管理</td><td>快速切换/载入整套规则文件</td></tr>
+<tr><td>冲突策略</td><td>遇到同名文件怎么办：自动改名 / 报错中断 / 跳过</td></tr>
+</table>
+<h3>2.2 实时监控条</h3>
+<table>
+<tr><th>按钮</th><th>作用</th></tr>
+<tr><td>▶ 启动监控</td><td>监听选中目录，新文件落盘自动按规则归档</td></tr>
+<tr><td>立即扫描一次</td><td>把当前已存在的存量文件按规则跑一遍</td></tr>
+<tr><td>■ 停止监控</td><td>停掉后台监听线程</td></tr>
+</table>
+<h3>2.3 功能按钮区</h3>
+<p>按钮由代码里的注册机制自动生成，分五组（组名即界面上的分区标题）：</p>
+<p><strong>目录清理</strong></p>
+<ul><li>删除空文件夹 —— 自底向上遍历，清掉所有空目录</li></ul>
+<p><strong>目录创建</strong></p>
+<ul><li>创建编号文件夹 —— <code>01号</code> / <code>01#</code> / 自定义 <code>图纸{:03d}批次</code>，可设起始号与数量</li></ul>
+<ul><li>删除空目录并新建编号目录 —— 两步合一，定期归档用</li></ul>
+<p><strong>自动归类</strong></p>
+<ul><li>按文件名数字归入编号目录 —— 从 <code>20250901-08#</code>、<code>零件56.png</code> 里抽数字进 <code>08号</code>/<code>56号</code></li></ul>
+<ul><li>合并 #号目录到 XX号 —— 把 <code>08#</code> 里的文件并进 <code>08号</code>，再删掉 <code>#</code> 目录</li></ul>
+<ul><li>⭐ 规则自动分类（支持试运行） —— <strong>核心功能</strong>，按规则表归类</li></ul>
+<p><strong>批量操作</strong></p>
+<ul><li>复制文件（按后缀） / 重命名单个文件</li></ul>
+<ul><li>批量序号重命名 —— 前缀 + 自增序号 + 后缀过滤</li></ul>
+<ul><li>批量字符串替换重命名 —— 如 <code>旧图纸</code> → <code>新版图纸</code></li></ul>
+<p><strong>查看分析</strong></p>
+<ul><li>查看目录结构（树+统计） —— 文件夹数/文件数/总大小/各后缀统计，可导出 TXT</li></ul>
+<ul><li>查找重复文件（MD5） —— 先按大小分组再算哈希，秒出重复清单</li></ul>
+<ul><li>按关键词/通配符搜索文件 —— <code>*</code> <code>?</code> 通配，可限定后缀</li></ul>
+<p>日志区另有 <strong>↩ 撤销上一步</strong>，读快照把上次移动/改名倒回去。</p>
+<h3>2.4 日志区</h3>
+<p>右侧实时滚动，可「清空日志」「导出日志」到本地 TXT。所有操作同时落盘到</p>
+<p><code>工作目录/.fm_logs/时间戳_fm_operation.log</code>，关掉程序也还在。</p>
+<hr>
+<h2>3. 控制台（Console）</h2>
+<p>主菜单分组如下：</p>
+<pre><code>
+【目录与结构】 1 删除空文件夹   2 创建编号文件夹
+               3 删除空目录+新建  4 查看目录结构
+【自动归类】   5 按文件名数字归入编号目录
+               6 合并 #号目录     7 ⭐ 规则自动分类
+【批量操作】   8 复制文件        9 单个重命名
+               10 批量序号重命名  11 批量字符串替换
+【分析工具】   12 查找重复文件   13 关键词搜索
+               14 冲突策略       15 撤销上一步
+【规则与监控】 16 ⭐ 规则可视化编辑（图形窗口）
+               17 从 JSON 载入规则 / 查看当前规则
+               18 导出当前规则为 JSON
+               19 ⭐ 实时监控：新文件自动归档
+               20 立即扫描一次（归档存量）
+               21 📖 使用说明（可导出 HTML / Markdown）
+   0 切换目录 / 退出
+</code></pre>
+<p>实时监控启动后进入交互模式，可直接输入：</p>
+<ul><li><code>stop</code> —— 停止监控</li></ul>
+<ul><li><code>scan</code> —— 立刻按现有规则扫一遍存量</li></ul>
+<ul><li>回车 —— 查看当前状态（已归档数 / 跳过数 / 运行时长）</li></ul>
+<hr>
+<h2>4. 规则配置（最重要的一节）</h2>
+<h3>4.1 字段含义</h3>
+<table>
+<tr><th>字段</th><th>说明</th><th>例</th></tr>
+<tr><td>规则名</td><td>分类名，同时作为默认子目录名</td><td><code>合同资料</code></td></tr>
+<tr><td>扩展名</td><td>逗号分隔，自动补 <code>.</code>、转小写；空 = 不限</td><td><code>.pdf,.docx</code></td></tr>
+<tr><td>关键词</td><td>文件名包含即命中；空 = 不限</td><td><code>合同,协议,报价</code></td></tr>
+<tr><td>正则</td><td>高级匹配，支持分组；空 = 不用</td><td><code>^SC\\d{{8}}</code></td></tr>
+<tr><td>最小/最大 MB</td><td>大小区间，0 或留空 = 不限</td><td><code>5</code> ~ <code>200</code></td></tr>
+<tr><td>目标子目录</td><td>命中后放进哪个文件夹，空则用规则名</td><td><code>合同资料/2026-11</code></td></tr>
+<tr><td>按年月分子目录</td><td>勾选后自动再套一层 <code>2026-11</code></td><td>✅</td></tr>
+<tr><td>启用</td><td>取消勾选 = 该规则不参与匹配</td><td>✅</td></tr>
+<tr><td>优先级</td><td>数字越小越靠前，界面上用上移下移调整</td><td><code>10</code></td></tr>
+</table>
+<h3>4.2 三条铁律</h3>
+<ol><li><strong>从上到下匹配，命中即停</strong>。一个文件只会被归到第一个命中的规则里。</li></ol>
+<ol><li><strong>精确规则放前面，兜底规则放最后</strong>。带关键词/正则的排前面，只有扩展名或</li></ol>
+<p>   完全无条件的排后面，否则会把本该细分的文件全吞掉。</p>
+<ol><li><strong>保存后三处同时生效</strong>：GUI 分类、控制台分类、实时监控共用同一份</li></ol>
+<p>   <code>分类规则.json</code>，正在跑的监控不用重启。</p>
+<h3>4.3 编辑器里的实用功能</h3>
+<ul><li><strong>➕ 新增 / ⧉ 复制行</strong>：复制行适合做「同一批扩展名、不同关键词」的类似规则</li></ul>
+<ul><li><strong>▲ ▼ 上移下移</strong>：调优先级，比改数字直观</li></ul>
+<ul><li><strong>🔍 校验规则</strong>：一次查出四类坑——无条件规则会吞全盘、正则语法错、</li></ul>
+<p>  大小区间写反、与前一条条件完全重复（永远命中不到）</p>
+<ul><li><strong>📂 导入 / 💾 导出</strong>：同事的规则直接拿来用，或把自己调好的发给别人</li></ul>
+<ul><li><strong>↺ 恢复默认</strong>：规则改乱了一键回到内置模板</li></ul>
+<h3>4.4 正则写法提醒</h3>
+<p>程序对正则做了<strong>超时保护</strong>，写错的贪婪嵌套（如 <code>^(a+)+$</code>）会被直接拒绝编译</p>
+<p>并提示改写，不会把界面卡死。常见可用写法：</p>
+<pre><code>
+^SC\d{8}          以 SC 加 8 位数字开头
+(报告|总结|纪要)   含这三个词之一
+\d{4}-\d{2}-\d{2} 日期格式
+</code></pre>
+<hr>
+<h3>扩展名怎么填（不用手打）</h3>
+<p>「扩展名」一列点开 <strong>选择扩展名 ▾</strong> 面板：</p>
+<ul><li><strong>常用扩展名</strong>：按文档/表格/图纸/图片等分组，勾选即用；</li></ul>
+<ul><li><strong>自定义扩展名</strong>：在面板底部「＋ 新增」，支持一次输入多个（逗号或空格分隔），</li></ul>
+<p>  保存到 <code>自定义扩展名.json</code>，下次启动仍在，右键可删除；</p>
+<ul><li><strong>直接粘贴</strong>：也能在输入框里贴一串，自动补 <code>.</code>、转小写、按逗号/空格/分号拆分；</li></ul>
+<ul><li><strong>留空</strong> = 本条规则不限扩展名（配合关键词或大小条件使用）；</li></ul>
+<ul><li>已选的扩展名以蓝色标签显示（自定义为橙色），点标签上的 × 即移除。</li></ul>
+<h2>5. 实时监控工作原理</h2>
+<table>
+<tr><th>环节</th><th>做了什么</th><th>解决什么问题</th></tr>
+<tr><td>防抖</td><td>文件大小连续两次采样不变 + 静默 2 秒才处理</td><td>不搬走还没写完的半成品</td></tr>
+<tr><td>临时文件过滤</td><td>忽略 <code>.tmp</code> <code>.crdownload</code> <code>.part</code> <code>~$</code> 开头</td><td>浏览器/Office 中间文件不误触发</td></tr>
+<tr><td>moved 事件</td><td>同时监听重命名事件，以最终文件名为准</td><td>浏览器「先写 tmp 再改名」不漏</td></tr>
+<tr><td>启动时全量扫</td><td>开启监控先扫一遍目录</td><td>补上监控关闭期间落下的文件</td></tr>
+<tr><td>归档目录排除</td><td>不处理自己刚搬进去的目标目录</td><td>文件不会被反复搬、无限循环</td></tr>
+<tr><td>后台线程</td><td>监控跑在子线程，界面不卡</td><td>十万级文件也不假死</td></tr>
+<tr><td>退出清理</td><td>关窗先停线程再排空事件队列</td><td>关掉后不再冒出归档日志</td></tr>
+</table>
+<p><strong>注意</strong>：监控随程序退出而停止。要开机常驻，用 <code>python main.py --watch</code></p>
+<p>挂后台，或做成 Windows 计划任务 / 服务。</p>
+<hr>
+<h2>6. 安全机制（重要）</h2>
+<ol><li><strong>默认试运行</strong>。分类、规则移动这类操作先出预览清单，确认后才真动文件。</li></ol>
+<ol><li><strong>绝不静默覆盖</strong>。同名文件按冲突策略处理，默认自动改名 <code>_1</code> <code>_2</code>，</li></ol>
+<p>   不会把老文件冲掉。</p>
+<ol><li><strong>快照可撤销</strong>。每次移动/改名记录源路径与目标路径，落盘到</li></ol>
+<p>   <code>.fm_snapshots.json</code>，<strong>程序重启后仍能撤销上一步</strong>。</p>
+<ol><li><strong>只碰你选的目录</strong>。程序不会读取或修改工作目录以外的任何路径。</li></ol>
+<ol><li><strong>异常不中断全局</strong>。单个文件权限不足/被占用会记日志跳过，整批继续跑。</li></ol>
+<blockquote>⚠️ 删除空文件夹是不可逆操作（只删空目录，不碰文件）。重要资料首次整理</blockquote>
+<blockquote>建议先用「复制文件」而不是移动，跑通了再改回移动。</blockquote>
+<hr>
+<h2>7. 常见问题</h2>
+<p><strong>Q：规则保存了但分类没生效？</strong></p>
+<p>A：三个原因——规则没勾「启用」；目标子目录为空；被前面一条更宽泛的规则先命中了。</p>
+<p>用「🔍 校验规则」能查出前两种。</p>
+<p><strong>Q：监控启动了但文件没动？</strong></p>
+<p>A：看日志。常见是没有启用规则（<code>分类规则.json</code> 不存在或全被停用），</p>
+<p>程序会明确报错；再就是文件后缀不在任何规则的扩展名里。</p>
+<p><strong>Q：文件被搬了两次？</strong></p>
+<p>A：归档目录已在排除列表，正常不会。若你手动把文件又拖回监听根目录，会被再次归类，</p>
+<p>这是预期行为。</p>
+<p><strong>Q：中文乱码？</strong></p>
+<p>A：<code>分类规则.json</code> 是 UTF-8。别用 Windows 记事本改（老版本会存成 GBK），</p>
+<p>用 VS Code / Notepad++ 编辑。</p>
+<p><strong>Q：想恢复默认规则？</strong></p>
+<p>A：编辑器点「↺ 恢复默认」，或删掉 <code>分类规则.json</code> 后重启程序。</p>
+<p><strong>Q：网络共享目录连不上？</strong></p>
+<p>A：确认局域网通、已登录共享账号（资源管理器里先能打开 <code>\\\\192.168.x.x\\...</code>），</p>
+<p>程序本身不额外做认证。</p>
+<p><strong>Q：按钮全是灰的？</strong></p>
+<p>A：没选工作目录。先点【📂 选择目录】。</p>
+<p><strong>Q：十万级文件跑得很慢？</strong></p>
+<p>A：正常。首次建索引 + 遍历本身耗时，GUI 有进度条，别强关。可以先缩小范围分批处理。</p>
+<hr>
+<h2>8. 依赖与安装</h2>
+<pre><code>
+pip install -r requirements.txt
+# 或
+pip install PyQt5 watchdog
+# 国内镜像
+pip install PyQt5 watchdog -i https://pypi.tuna.tsinghua.edu.cn/simple
+</code></pre>
+<table>
+<tr><th>功能</th><th>依赖</th></tr>
+<tr><td>图形界面 / 规则编辑器</td><td>PyQt5</td></tr>
+<tr><td>实时监控</td><td>watchdog</td></tr>
+<tr><td>控制台、核心整理、规则引擎</td><td>无（纯 Python 标准库）</td></tr>
+</table>
+<p>验证：</p>
+<pre><code>
+python -c &quot;from PyQt5.QtWidgets import QApplication; print(&#x27;PyQt5 OK&#x27;)&quot;
+python -c &quot;from watchdog.observers import Observer; print(&#x27;watchdog OK&#x27;)&quot;
+</code></pre>
+<hr>
+<h2>9. 文件构成</h2>
+<table>
+<tr><th>文件</th><th>作用</th></tr>
+<tr><td><code>main.py</code></td><td>统一启动器，选 GUI / 控制台 / 监控</td></tr>
+<tr><td><code>main_qt.py</code></td><td>图形界面主程序</td></tr>
+<tr><td><code>main_console.py</code></td><td>控制台主程序</td></tr>
+<tr><td><code>core.py</code></td><td>核心业务层：文件操作 + 规则引擎 + 快照</td></tr>
+<tr><td><code>rule_editor_qt.py</code></td><td>规则可视化编辑器（表格）</td></tr>
+<tr><td><code>watcher.py</code></td><td>实时监控 + 规则的磁盘读写</td></tr>
+<tr><td><code>safe_regex.py</code></td><td>正则安全编译（超时保护 + 缓存）</td></tr>
+<tr><td><code>base_qt.py</code></td><td>Qt 基础设施：线程、弹窗输入、功能注册</td></tr>
+<tr><td><code>help_doc.py</code></td><td>本帮助文档</td></tr>
+<tr><td><code>分类规则.json</code></td><td>规则文件，首次运行自动生成</td></tr>
+<tr><td><code>启动.bat</code></td><td>双击启动</td></tr>
+</table>
+<hr>
+<h2>10. 给开发者：新增一个功能按钮</h2>
+<p>只需两步，不用改任何 UI 布局代码：</p>
+<p><strong>第一步</strong>，在 <code>core.py</code> 的 <code>FolderManager</code> 里写方法，返回 <code>OpResult</code>：</p>
+<pre><code>
+def pack_by_ext(self, ext: str) -&gt; OpResult:
+    ...
+</code></pre>
+<p><strong>第二步</strong>，在 <code>main_qt.py</code> 里用装饰器注册，重启程序按钮自动出现：</p>
+<pre><code>
+@register_func(&quot;按后缀打包压缩&quot;, &quot;批量操作&quot;)
+def task_pack(fm: FolderManager):
+    ext = fm.input.prompt(&quot;要打包的后缀：&quot;)
+    r = fm.pack_by_ext(ext)
+    return f&quot;完成，打包 {r.count} 个文件&quot;
+</code></pre>
+<p>控制台若也要，在 <code>main_console.py</code> 菜单加一行编号、加一个 <code>elif</code> 分支调用</p>
+<p><code>fm.pack_by_ext(...)</code> 即可。</p>
+<hr>
+<p><em>文件夹管理工具 v2.4 · 本手册随程序内置，可用界面上的「导出 HTML」单独分发</em></p>
+</div>
+<button class="tip" onclick="window.print()">打印 / 存为 PDF</button>
+</body>
+</html>
